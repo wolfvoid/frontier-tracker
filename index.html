@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>前沿追踪 · Frontier Tracker</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 17 9 9l4 5 3-4 5 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="17" r="1.6" fill="currentColor"/></svg></span><b>前沿追踪</b><i>Frontier Tracker</i></div>
+  <nav class="views" id="views" role="tablist" aria-label="视图">
+    <button data-view="timeline" role="tab">家族时间线</button>
+    <button data-view="overview" role="tab">大类图谱</button>
+    <button data-view="compare" role="tab">前沿对比</button>
+  </nav>
+  <div class="search">
+    <input id="q" type="search" placeholder="搜索模型、版本、机构、关键词…  ( / )" autocomplete="off" aria-label="搜索">
+    <div id="results" class="results" hidden></div>
+  </div>
+  <button id="theme" class="icon-btn" title="切换明暗主题" aria-label="切换主题">◐</button>
+</header>
+<div class="layout">
+  <aside class="side" id="side"></aside>
+  <main class="main" id="main"></main>
+  <aside class="detail" id="detail" aria-live="polite"></aside>
+</div>
+<div id="tip" class="tip" hidden></div>
+<noscript>需要启用 JavaScript 才能查看此页面。</noscript>
+<script src="js/data/meta.js"></script>
+<script src="js/data/llm.js"></script>
+<script src="js/data/coding.js"></script>
+<script src="js/data/video.js"></script>
+<script src="js/data/image.js"></script>
+<script src="js/data/voice.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
