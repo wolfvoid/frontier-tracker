@@ -7,13 +7,14 @@
   --shadow:0 1px 2px rgba(17,24,39,.04),0 6px 20px rgba(17,24,39,.06);
   --shadow-lg:0 12px 40px rgba(17,24,39,.12);
   --c:#6c7bf0;
+  color-scheme:light;
+}
+/* 派生色在每个元素上按自身 --c 重新计算,保证局部换色生效 */
+*,*::before,*::after{box-sizing:border-box;
   --ink:color-mix(in srgb,var(--c) 72%,#111827);
   --tint:color-mix(in srgb,var(--c) 8%,#ffffff);
   --tint2:color-mix(in srgb,var(--c) 16%,#ffffff);
-  --soft:color-mix(in srgb,var(--c) 38%,#ffffff);
-  color-scheme:light;
-}
-*{box-sizing:border-box}
+  --soft:color-mix(in srgb,var(--c) 38%,#ffffff);}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:13.5px/1.6 var(--sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
@@ -252,4 +253,80 @@ a{color:var(--ink);text-underline-offset:2px}
 @media (max-width:760px){
   .cmp{grid-template-columns:76px repeat(var(--n),minmax(210px,1fr))!important;overflow-x:auto}
   .cmp .rowh{position:sticky;left:0;background:#fff;z-index:1}
+}
+
+/* ---------- 技术词典入口与主页联动 ---------- */
+.nav-link{padding:6px 12px;border-radius:7px;color:var(--text2);text-decoration:none;white-space:nowrap;border:1px solid var(--line);font-size:13px;transition:.15s}
+.nav-link:hover{color:var(--text);border-color:var(--line3)}
+.nav-link[aria-current=page]{background:var(--text);color:#fff;border-color:var(--text)}
+.views a{padding:5px 14px;border-radius:6px;color:var(--muted);text-decoration:none;white-space:nowrap;transition:color .15s,background .15s}
+.views a:hover{color:var(--text)}
+.views a[aria-current=page]{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(17,24,39,.08),0 0 0 1px var(--line2)}
+.mt.gf{background:color-mix(in srgb,var(--g) 12%,#fff);color:color-mix(in srgb,var(--g) 70%,#111827);font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--g) 35%,#fff)}
+.results .rg{padding:8px 10px 4px;font:600 10.5px var(--sans);letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
+.results .rg+.r{margin-top:0}
+.results .r.gl{align-items:flex-start}
+.results .r.gl .dot{margin-top:7px}
+.gl-b{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
+.gl-h{display:flex;align-items:center;gap:7px}
+.gl-h small{margin-left:auto;font:11.5px var(--mono);color:var(--muted)}
+.gl-o{font-size:11.5px;color:#92400e;background:#fffbeb;border-radius:4px;padding:1px 6px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl-s{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.newt{font-size:10.5px;line-height:16px;padding:0 6px;border-radius:4px;background:#ecfdf5;color:#047857;font-weight:600;white-space:nowrap}
+.gref{display:flex;flex-direction:column;gap:6px}
+.gref-i{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--text2);transition:.12s}
+.gref-i:hover{border-color:var(--line3);box-shadow:var(--shadow)}
+.gref-i.first{background:color-mix(in srgb,var(--g) 7%,#fff);border-color:color-mix(in srgb,var(--g) 35%,#fff)}
+.gref-t{display:flex;align-items:center;gap:8px}
+.gref-t b{color:var(--text)}
+.gref-t em{font-style:normal;font-size:11px;padding:0 7px;line-height:18px;border-radius:4px;background:var(--panel2);color:var(--text2);margin-left:auto}
+.gref-i.first .gref-t em{background:color-mix(in srgb,var(--g) 72%,#111827);color:#fff;font-weight:600}
+.gref-i small{font:11.5px var(--mono);color:var(--muted)}
+
+/* ---------- 技术词典页 ---------- */
+.g-row{height:46px;display:flex;align-items:flex-end;padding-bottom:6px}
+.g-row:first-child{height:40px}
+.g-row .gh{font:600 15px var(--serif);color:var(--ink)}
+.g-row .gh small{font:11px var(--mono);color:var(--faint);margin-left:8px}
+.vt-item .fn{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.origin{margin-top:8px;font-size:12px;color:var(--text2);padding:5px 9px;border-radius:6px;background:var(--panel);border-left:2px solid var(--ink);overflow-wrap:anywhere}
+.origin b{color:var(--text);font-weight:600}
+.side .fam .lv{font-size:10.5px}
+.side .fam .nw{width:6px;height:6px;border-radius:50%;background:#10b981;flex:none}
+.obox{margin-top:20px;padding:14px 16px;border-radius:10px;background:var(--tint);border:1px solid var(--soft)}
+.obox h3{margin:0 0 8px;font:600 11px var(--sans);letter-spacing:.12em;color:var(--ink);text-transform:uppercase}
+.obox dl{margin:0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:5px 10px;font-size:13px}
+.obox dt{color:var(--muted)}
+.obox dd{margin:0;color:var(--text);overflow-wrap:anywhere}
+.obox dd.mono{font-family:var(--mono)}
+.lin{list-style:none;margin:0;padding:0 0 0 4px;position:relative}
+.lin li{position:relative;padding:0 0 12px 20px;color:var(--text2)}
+.lin li::before{content:"";position:absolute;left:3px;top:7px;width:7px;height:7px;border-radius:50%;background:#fff;border:1.5px solid var(--ink)}
+.lin li::after{content:"";position:absolute;left:6.5px;top:16px;bottom:-2px;width:1px;background:var(--line3)}
+.lin li:last-child::after{display:none}
+.lin li:last-child{padding-bottom:0}
+.lin .ld{display:block;font:11.5px var(--mono);color:var(--muted)}
+.lin .lr{font:11px var(--mono);color:var(--faint);margin-left:6px}
+.lin a{font-size:12px;margin-left:6px}
+.mods{display:flex;flex-wrap:wrap;gap:6px}
+.mod{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:20px;text-decoration:none;color:var(--text2);font-size:12.5px;max-width:100%}
+.mod:hover{border-color:var(--line3)}
+.mod small{font-size:11px;color:var(--muted)}
+.mod em{font-style:normal;font-size:10.5px;color:var(--muted)}
+.mod.first{background:var(--tint);border-color:var(--soft);color:var(--ink)}
+.mod.first em{color:var(--ink);font-weight:600}
+.mod.miss{border-style:dashed;color:var(--muted)}
+.als{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.als span{font-size:11.5px;padding:1px 8px;border-radius:4px;background:var(--panel2);color:var(--text2)}
+@media (max-width:760px){
+  .nav-link{padding:5px 9px;font-size:12.5px}
+  .views a{flex:1;padding:5px 6px;font-size:12.5px;text-align:center}
+  .top .views{order:1}
+  .top .nav-link{order:2}
+}
+@media (max-width:760px){
+  .top .brand{order:0}
+  .top .nav-link{order:1;margin-left:auto}
+  .top .views{order:2;flex:1 1 100%}
+  .top .search{order:3}
 }

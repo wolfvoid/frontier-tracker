@@ -65,6 +65,18 @@
   });
   const famsOf = (c) => fams.filter((f) => f.cat === c);
 
+  /* ---------- 技术词典反向索引(词典数据可能尚未写入,做空值保护) ---------- */
+  const gCats = FT.glossaryCats || [], gList = (FT.glossary || []).filter((e) => e && e.id && e.term);
+  const gCatById = Object.fromEntries(gCats.map((c) => [c.id, c]));
+  const gColor = (e) => (gCatById[e.cat] || {}).color || "#6b7280";
+  const gHref = (e) => "glossary.html#" + encodeURIComponent(e.id);
+  const gByNode = {};
+  gList.forEach((e) => (e.models || []).forEach((m) => {
+    const f = famById[m.fam], n = f && f.versions.find((x) => x.v === m.ver);
+    if (n) (gByNode[n.key] = gByNode[n.key] || []).push({ e, role: m.role || "" });
+  }));
+  const FIRST = "首次提出";
+
   /* ---------- 状态 ---------- */
   const state = { view: "timeline", cat: cats[0].id, fam: null, sel: null, cmp: [], desc: true, onlyFull: false, drawer: false };
   state.fam = famsOf(state.cat)[0].id;
@@ -151,11 +163,11 @@
     if (!n) return;
     if (state.view === "overview") {
       const ov = main.querySelector(".ov"), r = n.getBoundingClientRect(), b = ov.getBoundingClientRect();
-      ov.scrollTo({ top: ov.scrollTop + r.top - b.top - ov.clientHeight / 2, left: ov.scrollLeft + r.left - b.left - ov.clientWidth / 2, behavior: smooth ? "smooth" : "auto" });
+      ov.scrollTo({ top: ov.scrollTop + r.top - b.top - ov.clientHeight / 2, left: ov.scrollLeft + r.left - b.left - ov.clientWidth / 2, behavior: smooth ? "smooth" : "instant" });
       return;
     }
     const r = n.getBoundingClientRect(), b = main.getBoundingClientRect();
-    main.scrollTo({ top: Math.max(0, main.scrollTop + r.top - b.top - main.clientHeight / 2 + r.height / 2), behavior: smooth ? "smooth" : "auto" });
+    main.scrollTo({ top: Math.max(0, main.scrollTop + r.top - b.top - main.clientHeight / 2 + r.height / 2), behavior: smooth ? "smooth" : "instant" });
   }
   function goFam(id) { state.fam = id; state.cat = famById[id].cat; state.sel = null; state.view = "timeline"; render(); }
   function goCat(id) { state.cat = id; state.fam = famsOf(id)[0].id; state.sel = null; render(); }
@@ -249,6 +261,8 @@
         el("p", { class: "t" }, n.t),
         el("div", { class: "meta" },
           n.front && el("span", { class: "mt fr" }, "最前沿"),
+          (gByNode[n.key] || []).filter((x) => x.role === FIRST).slice(0, 3).map((x) =>
+            el("span", { class: "mt gf", style: "--g:" + gColor(x.e), title: "首次提出 " + (x.e.fullName || x.e.term) }, "首发 " + x.e.term)),
           n.full ? [n.arch && el("span", { class: "mt c" }, "架构"), n.train && el("span", { class: "mt c" }, "训练"),
             pn > 0 && el("span", { class: "mt" }, "论文/报告 " + pn), n.feat && n.feat.length > 0 && el("span", { class: "mt" }, "新功能 " + n.feat.length)]
             : el("span", { class: "mt nd" }, "无公开技术披露"),
@@ -450,6 +464,11 @@
       if (n.note) kids.push(sec("备注", el("p", null, n.note)));
       if (n.links.length) kids.push(sec("官方发布公告", linkList(n)));
     }
+    const gl = (gByNode[n.key] || []).slice().sort((a, b) => (b.role === FIRST) - (a.role === FIRST));
+    if (gl.length) kids.push(sec("关联技术词条与首次出处", el("div", { class: "gref" }, gl.map(({ e, role }) =>
+      el("a", { class: "gref-i" + (role === FIRST ? " first" : ""), href: gHref(e), style: "--g:" + gColor(e) },
+        el("span", { class: "gref-t" }, el("span", { class: "dot", style: "--c:" + gColor(e) }), el("b", null, e.term), role && el("em", null, role)),
+        el("small", null, "首次提出:" + [e.firstDate, e.firstBy].filter(Boolean).join(" · ")))))));
     kids.push(el("div", { class: "acts" },
       el("button", { disabled: i === 0, onclick: () => select(vs[i - 1].key, { reveal: true }) }, "← 更早"),
       el("button", { class: "pri", onclick: () => { if (!state.cmp.includes(n.key)) { if (state.cmp.length >= 4) state.cmp.shift(); state.cmp.push(n.key); } state.view = "compare"; state.cat = n.fam.cat; setDrawer(false); render(); } }, "加入对比"),
@@ -472,6 +491,10 @@
     q = q.trim().toLowerCase();
     if (!q) return [];
     const out = [];
+    gList.forEach((e) => {
+      const h = [e.term, e.fullName, (e.aliases || []).join(" "), e.firstBy, e.originWork, e.summary, e.mechanism].join(" ").toLowerCase();
+      if (h.includes(q)) out.push({ type: "gl", e, score: (e.term + " " + (e.aliases || []).join(" ")).toLowerCase().includes(q) ? 0 : 1 });
+    });
     fams.forEach((f) => {
       const fh = (f.name + " " + f.org + " " + f.desc).toLowerCase();
       if (fh.includes(q)) out.push({ type: "fam", f });
@@ -480,22 +503,46 @@
         if (h.includes(q)) out.push({ type: "node", n, score: n.v.toLowerCase().includes(q) ? 0 : 1 });
       });
     });
-    return out.sort((a, b) => (a.type === b.type ? (a.score || 0) - (b.score || 0) : a.type === "fam" ? -1 : 1)).slice(0, 30);
+    const rank = { gl: 0, fam: 1, node: 2 };
+    out.sort((a, b) => (a.type === b.type ? (a.score || 0) - (b.score || 0) : rank[a.type] - rank[b.type]));
+    const g = out.filter((r) => r.type === "gl").slice(0, 6);
+    return g.concat(out.filter((r) => r.type !== "gl").slice(0, 30 - g.length));
   }
   function showResults() {
     resList = search(qEl.value);
     resIdx = resList.length ? 0 : -1;
     if (!qEl.value.trim()) { resEl.hidden = true; return; }
     resEl.hidden = false;
-    resEl.replaceChildren(...(resList.length ? resList.map((r, i) => {
+    const rows = [];
+    let grp = null;
+    resList.forEach((r, i) => {
+      const gname = r.type === "gl" ? "技术出处 · 首次提出" : "模型家族与版本";
+      if (gname !== grp && gList.length && resList.some((x) => x.type === "gl")) rows.push(el("div", { class: "rg" }, gname));
+      grp = gname;
+      rows.push(resRow(r, i));
+    });
+    resEl.replaceChildren(...(rows.length ? rows : [el("div", { class: "empty" }, "没有匹配结果")]));
+  }
+  function resRow(r, i) {
+    if (r.type === "gl") {
+      const e = r.e;
+      return el("button", { class: "r gl" + (i === 0 ? " on" : ""), onclick: () => pick(r) },
+        el("span", { class: "dot", style: "--c:" + gColor(e) }),
+        el("span", { class: "gl-b" },
+          el("span", { class: "gl-h" }, el("b", null, e.term), e.isNew && el("span", { class: "newt" }, "新术语"), el("small", null, e.firstDate || "")),
+          el("span", { class: "gl-o" }, "首次提出:" + [e.firstDate, e.originWork].filter(Boolean).join(" · ") + (e.firstBy ? "(" + e.firstBy + ")" : "")),
+          e.summary && el("span", { class: "gl-s" }, e.summary)));
+    }
+    {
       const f = r.type === "fam" ? r.f : r.n.fam, color = catById[f.cat].color;
       return el("button", { class: "r" + (i === 0 ? " on" : ""), onclick: () => pick(r) },
         el("span", { class: "dot", style: "--c:" + color }),
         el("span", null, r.type === "fam" ? f.name + " (家族)" : f.name + " · " + r.n.v),
         el("small", null, r.type === "fam" ? f.org : r.n.d));
-    }) : [el("div", { class: "empty" }, "没有匹配结果")]));
+    }
   }
   function pick(r) {
+    if (r.type === "gl") { location.href = gHref(r.e); return; }
     resEl.hidden = true; qEl.value = ""; qEl.blur();
     state.view = "timeline";
     if (r.type === "fam") goFam(r.f.id);
