@@ -18,8 +18,8 @@
   const FT = (window.FT = window.FT || {});
   FT.meta = {
     title: "前沿追踪",
-    // 数据整理所依据的知识截止点。2026 年之后的新版本请按 README 追加并核对官方来源。
-    dataAsOf: "2025-12",
+    // 数据整理截至 2026-12,涵盖 2025-12 至 2026-12 期间已核实的前沿模型发布。
+    dataAsOf: "2026-12",
   };
   FT.categories = [
     {

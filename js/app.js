@@ -11,6 +11,7 @@
     const n = document.createElement(tag);
     for (const k in attrs || {}) {
       const v = attrs[k];
+      if (k.startsWith("aria-") && typeof v === "boolean") { n.setAttribute(k, String(v)); continue; }
       if (v == null || v === false) continue;
       if (k === "class") n.className = v;
       else if (k === "style") n.style.cssText = v;
@@ -65,257 +66,339 @@
   const famsOf = (c) => fams.filter((f) => f.cat === c);
 
   /* ---------- 状态 ---------- */
-  const state = { view: "timeline", cat: cats[0].id, fam: null, sel: null, cmp: [], ppm: 30, q: "" };
+  const state = { view: "timeline", cat: cats[0].id, fam: null, sel: null, cmp: [], desc: true, onlyFull: false, drawer: false };
   state.fam = famsOf(state.cat)[0].id;
   const catColor = () => catById[state.cat].color;
+  const PAPER = /arxiv|论文|报告|paper|report|技术/i;
+  const paperN = (n) => n.links.filter((l) => PAPER.test(l.url + " " + l.label)).length;
 
   function readHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     if (famById[p.get("fam")]) { state.fam = p.get("fam"); state.cat = famById[state.fam].cat; }
     else if (catById[p.get("cat")]) { state.cat = p.get("cat"); state.fam = famsOf(state.cat)[0].id; }
     if (["timeline", "overview", "compare"].includes(p.get("view"))) state.view = p.get("view");
-    if (nodeById[p.get("node")]) state.sel = p.get("node");
+    const nd = nodeById[p.get("node")];
+    if (nd) { state.sel = nd.key; state.fam = nd.fam.id; state.cat = nd.fam.cat; }
     if (p.get("cmp")) state.cmp = p.get("cmp").split(",").filter((k) => nodeById[k]).slice(0, 4);
+    if (p.get("ord") === "asc") state.desc = false;
+    if (p.get("flt") === "full") state.onlyFull = true;
   }
   function writeHash() {
     const p = new URLSearchParams({ view: state.view, fam: state.fam });
     if (state.sel) p.set("node", state.sel);
     if (state.cmp.length) p.set("cmp", state.cmp.join(","));
+    if (!state.desc) p.set("ord", "asc");
+    if (state.onlyFull) p.set("flt", "full");
     history.replaceState(null, "", "#" + p.toString());
   }
 
-  /* ---------- 主题 ---------- */
-  function setTheme(t) {
-    document.documentElement.dataset.theme = t;
-    try { localStorage.setItem("ft-theme", t); } catch (e) {}
+  /* 白底为唯一主视觉:清除旧版深色主题残留 */
+  document.documentElement.dataset.theme = "light";
+  try { localStorage.removeItem("ft-theme"); } catch (e) {}
+
+  /* 当前家族中可见(按筛选)的节点,按展示顺序 */
+  function shown(f) {
+    const vs = f.versions.filter((n) => !state.onlyFull || n.full);
+    return state.desc ? vs.slice().reverse() : vs;
   }
-  try { const t = localStorage.getItem("ft-theme"); if (t) setTheme(t); } catch (e) {}
-  $("#theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  /* 确保有选中节点:默认选中最前沿 */
+  function ensureSel() {
+    const f = famById[state.fam];
+    const cur = state.sel && nodeById[state.sel];
+    if (cur && cur.fam === f && (!state.onlyFull || cur.full || state.view !== "timeline")) return;
+    if (cur && cur.fam !== f && state.view !== "timeline") return;
+    const vis = f.versions.filter((n) => !state.onlyFull || n.full);
+    state.sel = (vis.length ? vis[vis.length - 1] : f.latest).key;
+  }
 
   /* ---------- 渲染入口 ---------- */
+  let lastRendered = "";
   function render(opts) {
+    opts = opts || {};
+    ensureSel();
     writeHash();
     document.querySelectorAll("#views button").forEach((b) => b.setAttribute("aria-selected", b.dataset.view === state.view));
     document.body.style.setProperty("--c", catColor());
     renderSide();
     const main = $("#main");
-    const keep = opts && opts.keepScroll;
+    const sig = state.view + "|" + (state.view === "timeline" ? state.fam + state.desc + state.onlyFull : state.cat);
+    const keep = opts.keepScroll && sig === lastRendered;
     const top = main.scrollTop;
-    main.replaceChildren();
+    main.style.scrollBehavior = "auto";
+    main.replaceChildren(mobileNav());
     if (state.view === "timeline") renderTimeline(main);
     else if (state.view === "overview") renderOverview(main);
     else renderCompare(main);
-    if (keep) main.scrollTop = top;
+    main.scrollTop = keep ? top : 0;
+    main.style.scrollBehavior = "";
+    if (state.view === "timeline" && sig !== lastRendered && !state.desc) revealSelected(false);
+    if (opts.reveal) revealSelected(true);
+    lastRendered = sig;
     renderDetail();
   }
   function select(key, o) {
     state.sel = key;
-    if (key) { const f = nodeById[key].fam; state.fam = f.id; state.cat = f.cat; }
-    render({ keepScroll: true });
-    if (o && o.reveal) revealSelected(true);
+    const f = nodeById[key].fam;
+    state.fam = f.id; state.cat = f.cat;
+    if (o && o.user) state.drawer = true;
+    render({ keepScroll: true, reveal: o && o.reveal });
   }
   function revealSelected(smooth) {
-    const c = $(".canvas"), n = c && c.querySelector(".node.sel");
+    const main = $("#main");
+    let n;
+    if (state.view === "timeline") n = main.querySelector(".vt-item.sel");
+    else if (state.view === "overview") n = main.querySelector(".ov-body .node.sel");
     if (!n) return;
-    const x = +n.dataset.x;
-    c.scrollTo({ left: Math.max(0, x - c.clientWidth / 2), behavior: smooth ? "smooth" : "auto" });
+    if (state.view === "overview") {
+      const ov = main.querySelector(".ov"), r = n.getBoundingClientRect(), b = ov.getBoundingClientRect();
+      ov.scrollTo({ top: ov.scrollTop + r.top - b.top - ov.clientHeight / 2, left: ov.scrollLeft + r.left - b.left - ov.clientWidth / 2, behavior: smooth ? "smooth" : "auto" });
+      return;
+    }
+    const r = n.getBoundingClientRect(), b = main.getBoundingClientRect();
+    main.scrollTo({ top: Math.max(0, main.scrollTop + r.top - b.top - main.clientHeight / 2 + r.height / 2), behavior: smooth ? "smooth" : "auto" });
   }
+  function goFam(id) { state.fam = id; state.cat = famById[id].cat; state.sel = null; state.view = "timeline"; render(); }
+  function goCat(id) { state.cat = id; state.fam = famsOf(id)[0].id; state.sel = null; render(); }
 
   /* ---------- 侧栏 ---------- */
   function renderSide() {
-    const side = $("#side");
+    const side = $("#side"), list = famsOf(state.cat);
     side.replaceChildren(...[
+      el("h4", null, "模型大类"),
       el("div", { class: "cats" }, cats.map((c) =>
-        el("button", { class: "cat", style: "--c:" + c.color, "aria-pressed": c.id === state.cat, title: c.desc, onclick: () => {
-          state.cat = c.id; state.fam = famsOf(c.id)[0].id; state.sel = null;
-          render();
-        } }, el("span", { class: "dot", style: "--c:" + c.color }),
+        el("button", { class: "cat", style: "--c:" + c.color, "aria-pressed": c.id === state.cat, title: c.desc, onclick: () => goCat(c.id) },
+          el("span", { class: "dot" }),
           el("span", { class: "nm" }, c.name, el("small", null, c.en)),
-          el("span", { class: "n" }, famsOf(c.id).length))
-      )),
-      el("h4", null, "模型家族"),
-      famsOf(state.cat).map((f) =>
-        el("button", { class: "fam", style: "--c:" + catColor(), "aria-current": f.id === state.fam && state.view === "timeline", onclick: () => {
-          state.fam = f.id; state.sel = null; state.view = "timeline"; render();
-        } }, el("span", { class: "dot", style: "--c:" + catColor() }),
+          el("span", { class: "n" }, famsOf(c.id).length)))),
+      el("h4", null, el("span", null, "模型家族"), el("span", null, list.length)),
+      list.map((f) =>
+        el("button", { class: "fam", "aria-current": f.id === state.fam && state.view === "timeline", title: f.name + " · " + f.org, onclick: () => goFam(f.id) },
+          el("span", { class: "dot" }),
           el("span", { class: "nm" }, el("b", null, f.name), el("small", null, f.org)),
-          el("span", { class: "lv", title: f.latest.v }, f.latest.v))
-      )
+          el("span", { class: "lv", title: "最新:" + f.latest.v }, f.latest.v))),
+      el("div", { class: "foot" }, "数据截至 ", el("b", null, FT.meta.dataAsOf), el("br"),
+        `共 ${cats.length} 个大类 · ${fams.length} 个家族 · ${Object.keys(nodeById).length} 个版本节点`),
     ].flat());
   }
-
-  /* ---------- 家族时间线 ---------- */
-  function legend() {
-    const c = catColor();
-    const dotFull = sv("svg", { width: 16, height: 16 }, sv("circle", { cx: 8, cy: 8, r: 6, fill: c }));
-    const dotLight = sv("svg", { width: 16, height: 16 }, sv("circle", { cx: 8, cy: 8, r: 4.5, fill: "none", stroke: c, "stroke-width": 1.6 }));
-    return el("div", { class: "legend" },
-      el("span", null, dotFull, "有技术披露的完整节点"),
-      el("span", null, dotLight, "无公开技术披露(仅保留节点)"));
+  function mobileNav() {
+    return el("div", { class: "mnav" },
+      el("select", { "aria-label": "大类", onchange: (e) => goCat(e.target.value) }, cats.map((c) => el("option", { value: c.id, selected: c.id === state.cat }, c.name))),
+      el("select", { "aria-label": "家族", onchange: (e) => goFam(e.target.value) }, famsOf(state.cat).map((f) => el("option", { value: f.id, selected: f.id === state.fam }, f.name))));
   }
 
+  /* ---------- 图例与工具 ---------- */
+  function legend() {
+    const s = (...k) => sv("svg", { width: 18, height: 18, viewBox: "-9 -9 18 18" }, ...k);
+    return el("div", { class: "legend" },
+      el("span", null, s(sv("circle", { class: "halo", r: 8.5 }), sv("circle", { class: "pt-full", r: 5 })), "有技术披露"),
+      el("span", null, s(sv("circle", { class: "pt-light", r: 4.5 })), "无公开技术披露"),
+      el("span", null, s(sv("circle", { class: "pt-full", r: 4 }), sv("circle", { class: "pulse", r: 6 })), "最前沿"));
+  }
+  function seg(opts, cur, on) {
+    return el("div", { class: "seg", role: "group" }, opts.map(([v, label]) =>
+      el("button", { "aria-pressed": v === cur, onclick: () => on(v) }, label)));
+  }
+  function orderSeg() {
+    return seg([[true, "最新在上"], [false, "时间正序"]], state.desc, (v) => { state.desc = v; render(); });
+  }
+
+  /* ---------- 家族时间线(竖向) ---------- */
   function renderTimeline(root) {
-    const f = famById[state.fam], c = catColor();
+    const f = famById[state.fam];
     const fullN = f.versions.filter((v) => v.full).length;
     const y0 = new Date(f.versions[0].ts).getUTCFullYear(), y1 = new Date(f.latest.ts).getUTCFullYear();
     root.append(
       el("div", { class: "head" },
-        el("div", null, el("h1", null, f.name), el("div", { class: "org" }, f.org + " · " + catById[f.cat].name), el("p", null, f.desc)),
+        el("div", null, el("div", { class: "eyebrow" }, catById[f.cat].name), el("h1", null, f.name), el("div", { class: "org" }, f.org), el("p", null, f.desc)),
         el("div", { class: "stats" },
           el("div", null, el("b", null, f.versions.length), el("span", null, "版本节点")),
-          el("div", null, el("b", null, fullN), el("span", null, "完整披露")),
-          el("div", null, el("b", null, y0 === y1 ? y0 : y0 + "–" + y1), el("span", null, "跨度")))),
+          el("div", null, el("b", null, fullN), el("span", null, "技术披露")),
+          el("div", null, el("b", null, y0 === y1 ? y0 : y0 + "–" + String(y1).slice(2)), el("span", null, "时间跨度")))),
       el("div", { class: "bar" }, legend(),
-        el("div", { class: "btns" },
-          el("button", { onclick: () => { state.ppm = Math.max(10, state.ppm * 0.8); render({ keepScroll: true }); }, title: "缩小" }, "－"),
-          el("button", { onclick: () => { state.ppm = Math.min(120, state.ppm * 1.25); render({ keepScroll: true }); }, title: "放大" }, "＋"),
-          el("button", { onclick: () => { state.ppm = 0; render(); } }, "适应宽度"))));
-    const canvas = el("div", { class: "canvas", style: "--c:" + c });
-    root.append(canvas);
-    const W = Math.max(canvas.clientWidth || root.clientWidth - 52 || 900, 600);
-    drawTimeline(canvas, f, W);
-    root.append(el("p", { class: "ov-note", style: "margin-top:14px" }, "点击节点查看详情;← → 键在节点间移动;实心点为完整披露节点,空心点为仅保留的轻量节点。"));
-    if (state.sel && nodeById[state.sel].fam === f) revealSelected();
-    else canvas.scrollLeft = canvas.scrollWidth;
-  }
-
-  function drawTimeline(canvas, f, viewW) {
-    const vs = f.versions, pad = 70, H = 440, mid = 215;
-    const t0 = vs[0].ts - 2 * MONTH, t1 = f.latest.ts + 4 * MONTH;
-    if (!state.ppm) state.ppm = Math.max(10, Math.min(120, (viewW - pad * 2) / ((t1 - t0) / MONTH)));
-    const ppm = state.ppm;
-    const W = Math.max(viewW, pad * 2 + ((t1 - t0) / MONTH) * ppm);
-    const X = (t) => pad + ((t - t0) / MONTH) * ppm;
-    const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": f.name + " 发布时间线" });
-    // 年份网格
-    for (let y = new Date(t0).getUTCFullYear(); y <= new Date(t1).getUTCFullYear() + 1; y++) {
-      const x = X(Date.UTC(y, 0, 1));
-      if (x < 0 || x > W) continue;
-      svg.append(sv("line", { class: "grid", x1: x, x2: x, y1: 16, y2: H - 30 }), sv("text", { class: "yr", x: x + 6, y: H - 12 }, y));
-    }
-    svg.append(sv("line", { class: "axis", x1: pad - 30, x2: X(t1), y1: mid, y2: mid }));
-    // 标签泳道: 上1 下1 上2 下2 上3 下3
-    const lanes = [-1, 1, -2, 2, -3, 3].map((l) => ({ l, right: -1e9 }));
-    const items = vs.map((n) => {
-      const w = Math.max(92, textW(n.v, 12) + 26), x = X(n.ts);
-      let lane = lanes.find((k) => k.right + 10 < x - w / 2);
-      if (!lane) lane = lanes.reduce((a, b) => (a.right < b.right ? a : b));
-      lane.right = x + w / 2;
-      return { n, x, w, l: lane.l };
-    });
-    const layer1 = sv("g"), layer2 = sv("g");
-    svg.append(layer1, layer2);
-    items.forEach(({ n, x, w, l }) => {
-      const ly = mid + l * 62 - (l < 0 ? 22 : -22) + (l < 0 ? 0 : 0);
-      const boxY = l < 0 ? mid + l * 62 - 14 : mid + l * 62 - 8;
-      layer1.append(sv("line", { class: "leader", x1: x, x2: x, y1: mid, y2: l < 0 ? boxY + 40 : boxY }));
-      const g = sv("g", { class: "node lab " + (n.full ? "full" : "light") + (state.sel === n.key ? " sel" : ""), tabindex: 0, role: "button",
-        "data-key": n.key, "data-x": x, "aria-label": `${f.name} ${n.v} ${n.d}${n.full ? "" : ",无公开技术披露"}`,
-        onclick: () => select(n.key), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.key); } else if (e.key === "ArrowRight") { e.preventDefault(); step(n, 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); step(n, -1); } },
-        onmouseenter: (e) => tip(e, n), onmousemove: (e) => tip(e, n), onmouseleave: () => ($("#tip").hidden = true) });
-      g.append(
-        sv("rect", { x: x - w / 2, y: boxY, width: w, height: 40, rx: 9 }),
-        sv("text", { class: "v", x: x, y: boxY + 17, "text-anchor": "middle" }, n.v),
-        sv("text", { class: "d", x: x, y: boxY + 32, "text-anchor": "middle" }, n.d));
-      layer2.append(g);
-      // 轴上的点
-      const pt = sv("g", { class: "node", style: "pointer-events:none" });
-      if (n.full) pt.append(sv("circle", { class: "halo", cx: x, cy: mid, r: 15 }), sv("circle", { class: "pt-full", cx: x, cy: mid, r: 8 }));
-      else pt.append(sv("circle", { class: "pt-light", cx: x, cy: mid, r: 5 }));
-      if (n.front) pt.append(sv("circle", { class: "front", cx: x, cy: mid, r: 10 }));
-      layer2.append(pt);
-      if (n.front) {
-        const bx = x - 30, by = l < 0 ? mid + 16 : mid - 34;
-        layer2.append(sv("g", { style: "pointer-events:none" }, sv("rect", { class: "badge", x: bx, y: by, width: 60, height: 18, rx: 9 }), sv("text", { class: "badge-t", x: x, y: by + 12.5, "text-anchor": "middle" }, "最前沿")));
+        el("div", { class: "tools" }, orderSeg(),
+          seg([[false, "全部节点"], [true, "仅看有技术披露"]], state.onlyFull, (v) => { state.onlyFull = v; state.sel = null; render(); }))));
+    const list = shown(f);
+    if (!list.length) { root.append(el("div", { class: "empty-tl" }, "该家族暂无有技术披露的节点")); return; }
+    const narrow = innerWidth <= 760, GUT = narrow ? 72 : 132, SX = narrow ? 44 : 92;
+    const wrap = el("div", { class: "vt", style: "--gut:" + GUT + "px" });
+    const svg = sv("svg", { class: "vt-svg", "aria-hidden": "true" });
+    const ul = el("div", { class: "vt-list", role: "list", "aria-label": f.name + " 版本时间线" });
+    wrap.append(svg, ul);
+    root.append(wrap);
+    const yearRows = [], items = [];
+    let prevY = null, prev = null;
+    list.forEach((n) => {
+      const yr = new Date(n.ts).getUTCFullYear();
+      if (yr !== prevY) {
+        const r = el("div", { class: "yr-row" });
+        ul.append(r);
+        yearRows.push({ yr, r, cnt: list.filter((x) => new Date(x.ts).getUTCFullYear() === yr).length });
+        prevY = yr;
       }
+      // 呼吸感间距:间隔越长越松,但最小间距固定,杜绝重叠
+      const gapM = prev ? Math.abs(n.ts - prev.ts) / MONTH : 0;
+      const mt = prev && new Date(prev.ts).getUTCFullYear() === yr ? 12 + Math.min(34, Math.sqrt(gapM) * 7) : 0;
+      const pn = paperN(n);
+      const card = el("button", {
+        class: "vt-item " + (n.full ? "full" : "light") + (state.sel === n.key ? " sel" : ""), role: "listitem",
+        style: "margin-top:" + mt.toFixed(0) + "px", "data-key": n.key,
+        "aria-label": `${f.name} ${n.v},${fmtDate(n.d)}${n.full ? "" : ",无公开技术披露"}${n.front ? ",最前沿" : ""}`,
+        onclick: () => select(n.key, { user: true }),
+      },
+        el("div", { class: "r1" }, el("span", { class: "v" }, n.v), el("span", { class: "d" }, n.d)),
+        el("p", { class: "t" }, n.t),
+        el("div", { class: "meta" },
+          n.front && el("span", { class: "mt fr" }, "最前沿"),
+          n.full ? [n.arch && el("span", { class: "mt c" }, "架构"), n.train && el("span", { class: "mt c" }, "训练"),
+            pn > 0 && el("span", { class: "mt" }, "论文/报告 " + pn), n.feat && n.feat.length > 0 && el("span", { class: "mt" }, "新功能 " + n.feat.length)]
+            : el("span", { class: "mt nd" }, "无公开技术披露"),
+          !n.full && n.links.length > 0 && el("span", { class: "mt" }, "公告 " + n.links.length)));
+      ul.append(card);
+      items.push({ n, card });
+      prev = n;
     });
-    canvas.replaceChildren(svg);
+    drawSpine(svg, wrap, yearRows, items, SX, GUT);
   }
-  function step(n, d) {
-    const vs = n.fam.versions, i = vs.indexOf(n) + d;
-    if (vs[i]) { select(vs[i].key, { reveal: true }); const t = $(`.node[data-key="${vs[i].key}"]`); t && t.focus(); }
+  function drawSpine(svg, wrap, yearRows, items, SX, GUT) {
+    const W = wrap.clientWidth, H = wrap.scrollHeight;
+    svg.setAttribute("width", W); svg.setAttribute("height", H);
+    const pts = items.map(({ n, card }) => ({ n, y: card.offsetTop + 22, sel: state.sel === n.key }));
+    const yFirst = pts[0].y, yLast = pts[pts.length - 1].y;
+    svg.append(sv("line", { class: "spine", x1: SX, x2: SX, y1: Math.min(yearRows[0].r.offsetTop + 8, yFirst), y2: H - 6 }));
+    svg.append(sv("line", { class: "spine-hot", x1: SX, x2: SX, y1: yFirst, y2: yLast }));
+    yearRows.forEach(({ yr, r, cnt }) => {
+      const y = r.offsetTop + r.offsetHeight - 14;
+      svg.append(sv("line", { class: "ygrid", x1: SX + 10, x2: W, y1: y, y2: y }),
+        sv("line", { class: "tick", x1: SX - 6, x2: SX + 6, y1: y, y2: y }),
+        sv("text", { class: "ylab", style: SX < 60 ? "font-size:16px" : null, x: SX - 12, y: y + 7, "text-anchor": "end" }, yr),
+        sv("text", { class: "ycnt", x: SX - 12, y: y + 22, "text-anchor": "end" }, cnt + " 版"));
+    });
+    pts.forEach(({ n, y, sel }) => {
+      const x2 = GUT, mx = (SX + x2) / 2;
+      svg.append(sv("path", { class: "leader" + (n.full ? "" : " light") + (sel ? " sel" : ""), d: `M${SX + 9},${y} C${mx},${y} ${mx},${y} ${x2},${y}` }));
+      const g = sv("g", { transform: `translate(${SX},${y})` });
+      if (n.full) g.append(sv("circle", { class: "halo", r: 11 }), sv("circle", { class: "pt-full", r: 6 }));
+      else g.append(sv("circle", { r: 7, fill: "#fff" }), sv("circle", { class: "pt-light", r: 4.5 }));
+      if (n.front) g.append(sv("circle", { class: "pulse", r: 9 }));
+      if (sel) g.append(sv("circle", { class: "pt-sel", r: 14 }));
+      svg.append(g);
+    });
+  }
+  function step(d) {
+    if (state.view !== "timeline") return;
+    const list = shown(famById[state.fam]), i = list.findIndex((n) => n.key === state.sel);
+    const nx = list[i < 0 ? 0 : i + d];
+    if (nx) select(nx.key, { reveal: true });
   }
   function tip(e, n) {
     const t = $("#tip");
-    t.replaceChildren(el("b", null, n.fam.name + " · " + n.v), el("span", null, fmtDate(n.d) + (n.full ? "" : " · 无公开技术披露")), el("div", null, n.t));
+    t.replaceChildren(el("b", null, n.fam.name + " · " + n.v), el("span", null, fmtDate(n.d) + (n.full ? " · 有技术披露" : " · 无公开技术披露") + (n.front ? " · 最前沿" : "")), el("div", null, n.t));
     t.hidden = false;
-    const x = Math.min(e.clientX + 14, innerWidth - 300), y = Math.min(e.clientY + 16, innerHeight - 110);
+    const x = Math.min(e.clientX + 14, innerWidth - 300), y = Math.min(e.clientY + 16, innerHeight - 120);
     t.style.left = x + "px"; t.style.top = y + "px";
   }
+  const hideTip = () => ($("#tip").hidden = true);
 
-  /* ---------- 大类图谱(泳道) ---------- */
+  /* ---------- 大类图谱(竖向泳道) ---------- */
   function renderOverview(root) {
     const c = catById[state.cat], list = famsOf(c.id);
-    root.append(el("div", { class: "head" }, el("div", null, el("h1", null, c.name), el("div", { class: "org" }, c.en), el("p", null, c.desc + " " + c.rule))));
-    root.append(el("div", { class: "bar" }, legend(), el("span", null, "点击行名进入家族时间线,点击节点查看详情")));
-    const canvas = el("div", { class: "canvas", style: "--c:" + c.color });
-    root.append(canvas);
     const all = list.flatMap((f) => f.versions);
-    const t0 = Math.min(...all.map((n) => n.ts)) - 2 * MONTH, t1 = Math.max(...all.map((n) => n.ts)) + 8 * MONTH;
-    const left = 190, rowH = 52, top = 34;
-    const W = Math.max(canvas.clientWidth || 900, 760), H = top + list.length * rowH + 16;
-    const X = (t) => left + ((t - t0) / (t1 - t0)) * (W - left - 30);
-    const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
-    for (let y = new Date(t0).getUTCFullYear() + 1; y <= new Date(t1).getUTCFullYear(); y++) {
-      const x = X(Date.UTC(y, 0, 1));
-      svg.append(sv("line", { class: "grid", x1: x, x2: x, y1: top - 8, y2: H - 8 }), sv("text", { class: "yr", x: x + 5, y: 22 }, y));
-    }
-    list.forEach((f, i) => {
-      const cy = top + i * rowH + rowH / 2;
-      const g = sv("g", { class: "row" });
-      g.append(sv("rect", { class: "rowbg", x: 6, y: cy - rowH / 2 + 2, width: W - 12, height: rowH - 4, rx: 10 }),
-        sv("text", { class: "rl", x: 18, y: cy - 2, onclick: () => { state.fam = f.id; state.sel = null; state.view = "timeline"; render(); } }, f.name),
-        sv("text", { class: "rs", x: 18, y: cy + 13 }, f.org),
-        sv("line", { class: "span", x1: X(f.versions[0].ts), x2: X(f.latest.ts), y1: cy, y2: cy }));
-      f.versions.forEach((n) => {
-        const x = X(n.ts);
-        const ng = sv("g", { class: "node" + (state.sel === n.key ? " sel" : ""), tabindex: 0, role: "button", "aria-label": `${f.name} ${n.v}`,
-          onclick: () => select(n.key), onkeydown: (e) => { if (e.key === "Enter") select(n.key); },
-          onmouseenter: (e) => tip(e, n), onmousemove: (e) => tip(e, n), onmouseleave: () => ($("#tip").hidden = true) });
-        ng.append(sv("circle", { cx: x, cy, r: 11, fill: "transparent" }));
-        if (n.full) ng.append(sv("circle", { class: "halo", cx: x, cy, r: 10 }), sv("circle", { class: "pt-full", cx: x, cy, r: 5.5 }));
-        else ng.append(sv("circle", { class: "pt-light", cx: x, cy, r: 3.8 }));
-        if (n.front) ng.append(sv("circle", { class: "front", cx: x, cy, r: 7 }));
-        g.append(ng);
-      });
-      g.append(sv("text", { class: "lt", x: X(f.latest.ts) + 14, y: cy + 4 }, f.latest.v));
-      svg.append(g);
+    root.append(el("div", { class: "head" },
+      el("div", null, el("div", { class: "eyebrow" }, c.en), el("h1", null, c.name), el("p", null, c.desc + " " + c.rule)),
+      el("div", { class: "stats" },
+        el("div", null, el("b", null, list.length), el("span", null, "模型家族")),
+        el("div", null, el("b", null, all.length), el("span", null, "版本节点")))));
+    root.append(el("div", { class: "bar" }, legend(), el("div", { class: "tools" }, orderSeg())));
+    const yA = new Date(Math.min(...all.map((n) => n.ts))).getUTCFullYear(), yB = new Date(Math.max(...all.map((n) => n.ts))).getUTCFullYear();
+    const NM = (yB - yA + 1) * 12, ROW = 15, EMPTY = 5, PAD = 18;
+    const mIdx = (n) => { const d = new Date(n.ts); return (d.getUTCFullYear() - yA) * 12 + d.getUTCMonth(); };
+    // 每月高度 = 该月任一家族的最大发布数 × 行高,保证同列同月不重叠且各列时间对齐
+    const mh = new Array(NM).fill(EMPTY);
+    const byFam = list.map((f) => {
+      const cnt = {};
+      return f.versions.map((n) => { const m = mIdx(n); const k = (cnt[m] = (cnt[m] || 0) + 1) - 1; mh[m] = Math.max(mh[m], (k + 1) * ROW + 4); return { n, m, k }; });
     });
-    canvas.append(svg);
+    const acc = [0]; mh.forEach((h, i) => (acc[i + 1] = acc[i] + h));
+    const TOT = acc[NM], H = TOT + PAD * 2;
+    const Y = (raw) => PAD + (state.desc ? TOT - raw : raw);
+    const nodeY = (m, k) => Y(acc[m] + 2 + k * ROW + ROW / 2);
+    const colW = 156, AX = 70, W = list.length * colW;
+    const ov = el("div", { class: "ov", style: `grid-template-columns:${AX}px ${W}px;--c:${c.color}` });
+    ov.append(el("div", { class: "ov-corner" }, state.desc ? "↓ 过去" : "↓ 现在"));
+    ov.append(el("div", { class: "ov-head" }, list.map((f) =>
+      el("button", { class: "ov-h" + (f.id === state.fam ? " cur" : ""), style: `width:${colW}px`, title: "进入 " + f.name + " 竖向时间线", onclick: () => goFam(f.id) },
+        el("b", null, f.name), el("small", null, f.org), el("em", null, f.versions.length + " 版 · " + f.latest.v)))));
+    const axis = sv("svg", { class: "ov-axis", width: AX, height: H });
+    const body = sv("svg", { class: "ov-body", width: W, height: H, role: "group", "aria-label": c.name + " 图谱" });
+    for (let y = yA; y <= yB; y++) {
+      const a = Y(acc[(y - yA) * 12]), b = Y(acc[(y - yA + 1) * 12]), top = Math.min(a, b), hgt = Math.abs(b - a);
+      if ((y - yA) % 2) body.append(sv("rect", { class: "band", x: 0, y: top, width: W, height: hgt }));
+      body.append(sv("line", { class: "ygrid", x1: 0, x2: W, y1: top, y2: top }));
+      axis.append(sv("line", { class: "ygrid", x1: AX - 12, x2: AX, y1: top, y2: top }), sv("text", { x: AX - 14, y: top + 18, "text-anchor": "end" }, y));
+    }
+    list.forEach((f, ci) => {
+      const cx = ci * colW + 26;
+      body.append(sv("line", { class: "col", x1: (ci + 1) * colW, x2: (ci + 1) * colW, y1: 0, y2: H }));
+      const ys = byFam[ci].map(({ m, k }) => nodeY(m, k));
+      body.append(sv("line", { class: "span", x1: cx, x2: cx, y1: Math.min(...ys), y2: Math.max(...ys) }));
+      byFam[ci].forEach(({ n }, i) => {
+        const cy = ys[i];
+        const g = sv("g", { class: "node" + (state.sel === n.key ? " sel" : ""), tabindex: 0, role: "button", transform: `translate(${cx},${cy})`,
+          "aria-label": `${f.name} ${n.v} ${n.d}${n.full ? "" : ",无公开技术披露"}`,
+          onclick: () => select(n.key, { user: true }), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.key, { user: true }); } },
+          onmouseenter: (e) => tip(e, n), onmousemove: (e) => tip(e, n), onmouseleave: hideTip });
+        g.append(sv("rect", { x: -10, y: -ROW / 2, width: colW - 22, height: ROW, fill: "transparent" }));
+        if (n.full) g.append(sv("circle", { class: "halo", r: 7.5 }), sv("circle", { class: "pt-full", r: 4.5 }));
+        else g.append(sv("circle", { r: 5, fill: "#fff" }), sv("circle", { class: "pt-light", r: 3.5 }));
+        if (n.front) g.append(sv("circle", { class: "pulse", r: 7 }));
+        g.append(sv("circle", { class: "pt-sel", r: 9.5 }));
+        // 版本标签:按列宽截断,完整内容见 tooltip
+        let lab = n.v; const max = colW - 44;
+        while (lab.length > 1 && textW(lab, 11) > max) lab = lab.slice(0, -1);
+        if (lab !== n.v) lab = lab.slice(0, -1) + "…";
+        g.append(sv("text", { class: "lt", x: 12, y: 4, style: n.full || n.front ? "" : "fill:var(--muted)" }, lab));
+        body.append(g);
+      });
+    });
+    ov.append(axis, body);
+    root.append(ov);
+    root.append(el("p", { class: "note" }, "时间自上而下流淌,每列为一个模型家族;同月多次发布按行错开以避免重叠。点击列头进入该家族竖向时间线,点击节点查看详情。"));
+    requestAnimationFrame(() => revealSelected(false));
   }
 
   /* ---------- 对比视图 ---------- */
   function renderCompare(root) {
     const c = catById[state.cat];
-    const cand = famsOf(c.id).map((f) => f.latest);
-    state.cmp.forEach((k) => { const n = nodeById[k]; if (n && !cand.includes(n) && n.fam.cat === c.id) cand.push(n); });
-    if (!state.cmp.length) state.cmp = cand.slice().sort((a, b) => b.ts - a.ts).slice(0, 3).map((n) => n.key);
-    root.append(el("div", { class: "head" }, el("div", null, el("h1", null, "前沿对比"), el("div", { class: "org" }, c.name + " · 最多同时对比 4 个版本"),
-      el("p", null, "默认列出各家族当前最前沿版本;也可在详情卡片中把任意历史版本加入对比。"))));
+    const cand = famsOf(c.id).map((f) => f.latest).sort((a, b) => b.ts - a.ts);
+    state.cmp.forEach((k) => { const n = nodeById[k]; if (n && !cand.includes(n)) cand.push(n); });
+    if (!state.cmp.length) { state.cmp = cand.slice(0, 4).map((n) => n.key); writeHash(); }
+    root.append(el("div", { class: "head" }, el("div", null, el("div", { class: "eyebrow" }, c.name), el("h1", null, "前沿对比"),
+      el("p", null, "默认列出本大类最新发布的前沿版本,最多同时对比 4 个;也可在详情卡片中把任意历史版本加入对比。"))));
     root.append(el("div", { class: "chips" }, cand.map((n) =>
-      el("button", { class: "chip", style: "--c:" + c.color, "aria-pressed": state.cmp.includes(n.key), onclick: () => toggleCmp(n.key) },
+      el("button", { class: "chip", style: "--c:" + catById[n.fam.cat].color, "aria-pressed": state.cmp.includes(n.key), onclick: () => toggleCmp(n.key) },
         n.fam.name, el("small", null, n.v)))));
     const cols = state.cmp.map((k) => nodeById[k]).filter(Boolean);
     if (!cols.length) { root.append(el("div", { class: "empty-cmp" }, "请选择上方版本加入对比")); return; }
-    const NA = el("span", { class: "na" }, "官方未披露 / 不适用");
+    const NA = () => el("span", { class: "na" }, "官方未披露");
     const rows = [
-      ["发布时间", (n) => fmtDate(n.d)],
-      ["披露状态", (n) => (n.full ? "有技术披露" : "无公开技术披露")],
+      ["发布时间", (n) => el("span", { class: "d" }, fmtDate(n.d))],
+      ["披露状态", (n) => el("span", { class: "tag" + (n.full ? " full" : " nd"), style: "--c:" + catById[n.fam.cat].color }, n.full ? "有技术披露" : "无公开技术披露")],
       ["核心定位", (n) => n.t],
-      ["效果亮点", (n) => n.hl || (n.full ? NA.cloneNode(true) : "—")],
+      ["效果亮点", (n) => n.hl || NA()],
       ["新增功能", (n) => (n.feat ? el("ul", null, n.feat.map((x) => el("li", null, x))) : "—")],
-      ["架构 / 结构", (n) => n.arch || (n.full ? NA.cloneNode(true) : "—")],
-      ["训练方法", (n) => n.train || (n.full ? NA.cloneNode(true) : "—")],
-      ["链接", (n) => (n.links.length ? el("div", null, n.links.map((l) => el("div", null, el("a", { href: l.url, target: "_blank", rel: "noopener noreferrer" }, l.label)))) : "—")],
+      ["架构 / 结构", (n) => n.arch || NA()],
+      ["训练方法", (n) => n.train || NA()],
+      ["链接", (n) => (n.links.length ? el("div", null, n.links.map((l) => el("div", null, el("a", { href: l.url, target: "_blank", rel: "noopener noreferrer" }, l.label + " ↗")))) : "—")],
     ];
-    const grid = el("div", { class: "cmp", style: `grid-template-columns:110px repeat(${cols.length},minmax(0,1fr));--c:${c.color}` });
+    const grid = el("div", { class: "cmp", style: `grid-template-columns:96px repeat(${cols.length},minmax(0,1fr));--n:${cols.length}` });
     grid.append(el("div", { class: "cell rowh" }, ""));
-    cols.forEach((n) => grid.append(el("div", { class: "cell colh" }, el("div", { class: "org", style: "color:var(--muted);font-size:12px" }, n.fam.org),
-      el("h3", { onclick: () => { state.view = "timeline"; select(n.key, { reveal: true }); } }, n.fam.name + " " + n.v),
+    cols.forEach((n) => grid.append(el("div", { class: "cell colh", style: "--c:" + catById[n.fam.cat].color },
+      el("div", { class: "org" }, n.fam.name + " · " + n.fam.org),
+      el("h3", { title: "在竖向时间线中定位", onclick: () => { state.view = "timeline"; state.onlyFull = state.onlyFull && n.full; select(n.key, { reveal: true }); } }, n.v),
       el("button", { class: "x", "aria-label": "移除", onclick: () => toggleCmp(n.key) }, "✕"))));
     rows.forEach(([h, fn]) => {
       grid.append(el("div", { class: "cell rowh" }, h));
-      cols.forEach((n) => grid.append(el("div", { class: "cell" }, fn(n))));
+      cols.forEach((n) => grid.append(el("div", { class: "cell", style: "--c:" + catById[n.fam.cat].color }, fn(n))));
     });
     root.append(grid);
   }
@@ -327,29 +410,28 @@
   }
 
   /* ---------- 详情卡片 ---------- */
+  function setDrawer(open) {
+    state.drawer = open;
+    $("#detail").classList.toggle("open", open);
+    $("#scrim").hidden = !(open && matchMedia("(max-width:1180px)").matches);
+  }
   function renderDetail() {
     const d = $("#detail");
     const n = state.sel && nodeById[state.sel];
-    d.classList.toggle("empty", !n);
-    if (!n) {
-      d.style.setProperty("--c", catColor());
-      d.replaceChildren(el("div", { class: "hint" },
-        (() => { const s = sv("svg", { width: 40, height: 40, viewBox: "0 0 24 24" }, sv("path", { d: "M3 17 9 9l4 5 3-4 5 7", fill: "none", stroke: "currentColor", "stroke-width": 1.4, "stroke-linecap": "round", "stroke-linejoin": "round" })); return s; })(),
-        el("div", null, "选择一个节点查看详细技术卡片")));
-      return;
-    }
+    if (!n) { d.replaceChildren(el("div", { class: "hint" }, "选择一个节点查看详细技术卡片")); setDrawer(false); return; }
     const c = catById[n.fam.cat].color, vs = n.fam.versions, i = vs.indexOf(n);
     d.style.setProperty("--c", c);
     const sec = (title, body) => el("div", { class: "sec" }, el("h3", null, title), body);
     const NA = () => el("p", { class: "na" }, "官方未披露");
     const kids = [
+      el("button", { class: "close", "aria-label": "关闭详情", onclick: () => setDrawer(false) }, "✕"),
       el("div", { class: "dh" },
         el("div", { class: "fm" }, el("span", { class: "dot" }), n.fam.name + " · " + n.fam.org),
         el("h2", null, n.v),
-        el("div", { class: "date" }, fmtDate(n.d))),
+        el("div", { class: "date" }, fmtDate(n.d) + " · 第 " + (i + 1) + " / " + vs.length + " 版")),
       el("div", { class: "tags" },
         n.front && el("span", { class: "tag front" }, "最前沿"),
-        el("span", { class: "tag" + (n.full ? " full" : "") }, n.full ? "有技术披露" : "无公开技术披露"),
+        el("span", { class: "tag" + (n.full ? " full" : " nd") }, n.full ? "有技术披露" : "无公开技术披露"),
         el("span", { class: "tag" }, catById[n.fam.cat].name)),
       el("p", { class: "tl" }, n.t),
     ];
@@ -362,14 +444,21 @@
       if (n.note) kids.push(sec("备注", el("p", null, n.note)));
       kids.push(sec("技术报告 / 论文 / 博客", n.links.length ? linkList(n) : el("p", { class: "na" }, "暂无可核实的官方链接")));
     } else {
-      kids.push(el("div", { class: "undisc" }, el("b", null, "无公开技术披露"), "该版本为迭代发布,官方未提供对应的技术报告或结构、训练细节;此处仅保留节点,不作推测。"));
+      if (n.hl) kids.push(sec("效果亮点", el("p", null, n.hl)));
+      if (n.feat) kids.push(sec("新增功能", el("ul", null, n.feat.map((x) => el("li", null, x)))));
+      kids.push(el("div", { class: "undisc" }, el("b", null, "无公开技术披露"), "官方未提供该版本的技术报告或结构、训练细节;此处仅保留节点,不作推测。"));
+      if (n.note) kids.push(sec("备注", el("p", null, n.note)));
       if (n.links.length) kids.push(sec("官方发布公告", linkList(n)));
     }
     kids.push(el("div", { class: "acts" },
-      el("button", { disabled: i === 0, onclick: () => select(vs[i - 1].key, { reveal: true }) }, "← 上一版本"),
-      el("button", { class: "pri", onclick: () => { if (!state.cmp.includes(n.key)) { if (state.cmp.length >= 4) state.cmp.shift(); state.cmp.push(n.key); } state.view = "compare"; state.cat = n.fam.cat; render(); } }, "加入对比"),
-      el("button", { disabled: i === vs.length - 1, onclick: () => select(vs[i + 1].key, { reveal: true }) }, "下一版本 →")));
+      el("button", { disabled: i === 0, onclick: () => select(vs[i - 1].key, { reveal: true }) }, "← 更早"),
+      el("button", { class: "pri", onclick: () => { if (!state.cmp.includes(n.key)) { if (state.cmp.length >= 4) state.cmp.shift(); state.cmp.push(n.key); } state.view = "compare"; state.cat = n.fam.cat; setDrawer(false); render(); } }, "加入对比"),
+      el("button", { disabled: i === vs.length - 1, onclick: () => select(vs[i + 1].key, { reveal: true }) }, "更新 →")));
+    const st = d.scrollTop, same = d.dataset.key === n.key;
     d.replaceChildren(...kids.filter(Boolean));
+    d.dataset.key = n.key;
+    d.scrollTop = same ? st : 0;
+    setDrawer(state.drawer);
   }
   function linkList(n) {
     return el("div", { class: "lk" }, n.links.map((l) =>
@@ -409,8 +498,8 @@
   function pick(r) {
     resEl.hidden = true; qEl.value = ""; qEl.blur();
     state.view = "timeline";
-    if (r.type === "fam") { state.fam = r.f.id; state.cat = r.f.cat; state.sel = null; render(); }
-    else { state.sel = r.n.key; state.fam = r.n.fam.id; state.cat = r.n.fam.cat; render(); revealSelected(); }
+    if (r.type === "fam") goFam(r.f.id);
+    else { if (!r.n.full) state.onlyFull = false; select(r.n.key, { reveal: true, user: true }); }
   }
   qEl.addEventListener("input", showResults);
   qEl.addEventListener("keydown", (e) => {
@@ -427,13 +516,18 @@
   document.addEventListener("click", (e) => { if (!e.target.closest(".search")) resEl.hidden = true; });
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && document.activeElement !== qEl && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); qEl.focus(); }
-    else if (e.key === "Escape" && state.sel && document.activeElement === document.body) { state.sel = null; render({ keepScroll: true }); }
+    else if (e.key === "Escape") { if (state.drawer) setDrawer(false); }
+    else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && state.view === "timeline" && !/input|textarea|select/i.test(document.activeElement.tagName)) {
+      e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1);
+    }
   });
 
   /* ---------- 视图切换 & 启动 ---------- */
-  document.querySelectorAll("#views button").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
+  document.querySelectorAll("#views button").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; state.drawer = false; render(); }));
   let rt;
   addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (state.view !== "compare") render({ keepScroll: true }); }, 150); });
+  $("#scrim").onclick = () => setDrawer(false);
+  $("#asof").textContent = "数据截至 " + FT.meta.dataAsOf;
   addEventListener("hashchange", () => { readHash(); render({ keepScroll: true }); });
   readHash();
   document.title = `前沿追踪 · ${fams.length} 个模型家族 · 数据截至 ${FT.meta.dataAsOf}`;
