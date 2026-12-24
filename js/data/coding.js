@@ -48,6 +48,8 @@
           links: [L("发布公告", "https://www.anthropic.com/news/claude-opus-5")] },
         { v: "Claude Opus 5.5", d: "2026-09-22", t: "5.5 世代旗舰编码模型,配合 Claude Code 实现可调推理强度与更低延迟",
           links: [L("发布公告", "https://www.anthropic.com/claude-opus-5-5")] },
+        { v: "Claude Opus 5.6 / Sonnet 5.6", d: "2026-12-21", t: "Opus 5.6 深化复杂工程重构与 3D 空间建模代码生成,Sonnet 5.6 提升日常代码审查与缺陷修复质量",
+          links: [L("发布公告", "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6")] },
       ],
     },
     {
@@ -74,6 +76,8 @@
           links: [arx("2609.19969", "技术报告 arXiv:2609.19969")] },
         { v: "DeepSeek-V4.1-Flash-1017", d: "2026-10-17", t: "V4.1-Flash 十月开源检查点迭代,继续强化多模态智能体编码表现",
           links: [L("Hugging Face", "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017")] },
+        { v: "DeepSeek-V4.1-Flash-1214", d: "2026-12-14", t: "V4.1-Flash 十二月 MIT 开源升级版,并行工具调用显著提升 Terminal-Bench 4.1(61.1)与 SWE-sweep(13.1)",
+          links: [L("Hugging Face", "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214")] },
       ],
     },
     {
@@ -149,8 +153,8 @@
           links: [L("官方博客", "https://z.ai/blog/glm-5.2"), L("Hugging Face", "https://huggingface.co/zai-org/GLM-5.2")] },
         { v: "GLM-5.3", d: "2026-08-14", t: "聚焦代码与网络安全后训练,登顶开源 Terminal Bench 3.0 与 CyberGym 基准",
           links: [L("官方博客", "https://z.ai/blog/glm-5.3"), L("Hugging Face", "https://huggingface.co/zai-org/GLM-5.3-BF16")] },
-        { v: "GLM-5.4", d: "2026-11-23", t: "引入循环 Transformer 深度推理架构的编程与复杂工程迭代",
-          links: [L("官方博客", "https://z.ai/blog/glm-5.4")] },
+        { v: "GLM-5.4", d: "2026-11-23", t: "引入循环 Transformer 深度推理架构的编程与复杂工程迭代(12 月 23 日开放权重)",
+          links: [L("官方博客", "https://z.ai/blog/glm-5.4"), L("Hugging Face", "https://huggingface.co/zai-org/GLM-5.4"), L("API 文档", "https://docs.z.ai/guides/llm/glm-5.4")] },
       ],
     },
     {
@@ -195,6 +199,8 @@
           links: [L("3.7 Flash 公告", "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-3-7-flash/"), L("3.8 Flash 文档", "https://aistudio.google.com/docs/whats-new-gemini-3.8")] },
         { v: "Gemini 4 Neon", d: "2026-11-18", t: "Gemini 4 世代面向生产级代码与复杂项目重构的主力编码模型",
           links: [L("发布公告", "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/"), L("开发者实践", "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-neon-builders/")] },
+        { v: "Gemini Helium", d: "2026-12-18", t: "接棒 Hydrogen 的高效全模态主力模型,以更少输出 token 与更低成本承担高频代码与工具调用",
+          links: [L("官方 Model Card", "https://deepmind.google/models/model-cards/gemini-helium/")] },
       ],
     },
   ]);

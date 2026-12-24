@@ -51,9 +51,10 @@
   const nodeById = {};
   fams.forEach((f) => {
     f.versions.sort((a, b) => parseDate(a.d) - parseDate(b.d));
+    let seq = 0;
     f.versions.forEach((n, i) => {
       n.fam = f;
-      n.key = f.id + "::" + i;
+      n.key = f.id + "::" + (n.id ? n.id : seq++);
       n.ts = parseDate(n.d);
       n.full = !!(n.arch || n.train);
       n.links = (n.links || []).filter((l) => safeUrl(l.url));

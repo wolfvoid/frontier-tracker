@@ -65,6 +65,9 @@
         { v: "Nano Banana Pro (Gemini 3 Pro Image)", d: "2025-11-20", t: "基于 Gemini 3 Pro,强文字渲染与信息图生成" },
         { v: "Nano Banana 2 (Gemini 3.1 Flash Image)", d: "2026-02-26", t: "以 Flash 级速度继承 Pro 级世界知识、4K 出图与实时联网可视化",
           links: [L("发布博客", "https://blog.google/innovation-and-ai/technology/ai/nano-banana-2/")] },
+        { v: "Nano Banana 3", d: "2026-12-08", t: "面向专业设计与精确编辑的新一代图像模型,支持原生 RGBA 透明通道、图层自动拆解与可编辑分层 SVG",
+          feat: ["原生透明背景 RGBA 输出", "图像自动拆解前景/背景/文字层并智能补全", "对象级移动/缩放/改色编辑与带可编辑文字的分层 SVG 输出"],
+          links: [L("发布博客", "https://blog.google/innovation-and-ai/models-and-research/gemini-models/nano-banana-3/")] },
       ],
     },
     {
@@ -77,6 +80,8 @@
         { v: "V6", d: "2023-12-21", t: "更强的提示遵循与文字绘制" },
         { v: "V7", d: "2025-04-03", t: "新一代模型,草稿模式与语音提示" },
         { v: "V8", d: "2026-03-17", t: "新一代核心,渲染速度较 V7 大幅提速,支持原生 2K 出图与自然语言参考编辑" },
+        { v: "V9", d: "2026-12-09", t: "新默认核心:新增 Thinking 模式(--thinking)、4 倍提示长度、文字排版增强、单向平铺与 4K 放大",
+          note: "官方文档站拦截自动抓取,未附外链;功能据 Midjourney 2026-12 发布信息" },
       ],
     },
     {
@@ -129,6 +134,8 @@
         { v: "Ideogram 4.0", d: "2026-06-03", t: "开放权重的专业排版与包围盒精准布局图像生成模型",
           links: [L("官方博客", "https://ideogram.ai/blog/ideogram-4.0")] },
         { v: "Ideogram 4.6", d: "2026-11-19", t: "4 系列迭代升级,强化复杂文字版式与多步骤精准局部修改" },
+        { v: "Ideogram 4.6 dev", d: "2026-12-09", t: "Ideogram 4.6 开放权重 dev 版本上线 Hugging Face(需申请访问)",
+          links: [L("Hugging Face", "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev")] },
       ],
     },
     {

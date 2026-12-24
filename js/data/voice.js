@@ -15,6 +15,8 @@
           links: [L("API 文档", "https://developers.openai.com/api/docs/models/gpt-realtime-1.5")] },
         { v: "gpt-realtime-2", d: "2026-05-07", t: "新一代端到端实时语音模型,强化复杂推理与打断交互",
           links: [L("API 文档", "https://developers.openai.com/api/docs/models/gpt-realtime-2")] },
+        { v: "GPT-Live-1.2", d: "2026-12-18", t: "将全双工实时视频与屏幕共享并入 ChatGPT 和 OpenAI API,边看边听边说零排队打断",
+          links: [L("发布公告", "https://openai.com/index/introducing-gpt-live-1-2/")] },
       ],
     },
     {
@@ -102,6 +104,11 @@
         { v: "MiniCPM-o 4.5", d: "2026-02-03", t: "9B 参数端侧实时全双工音视频交互模型(低于 12GB 内存即可实时运行)",
           arch: "9B 规模基于 Omni-Flow 统一流式框架,将音视频文本输入输出对齐到同一时间轴,实现边看边听边说及主动提醒。",
           links: [arx("2604.27393", "技术报告 arXiv:2604.27393"), L("GitHub", "https://github.com/OpenBMB/MiniCPM-o")] },
+        { v: "MiniCPM-o 5.5", d: "2026-12-23", t: "35B-A3B MoE 原生全双工全模态智能体,支持边听边看边说边思考与工具调用",
+          hl: "官方披露端侧优化降低 82% 显存占用(42.4→7.58 GiB),P95 帧级决策延迟从 2.28s 降至 0.88s。",
+          arch: "35B-A3B 稀疏 MoE;将 Omni-Flow 扩展为 OmniAgent-Flow 时分复用架构支持可变长思考与全双工函数调用;引入 LES 2.0 前瞻专家调度覆盖 prefill 与 decode。",
+          links: [L("GitHub", "https://github.com/OpenBMB/MiniCPM-o")],
+          note: "首发开放平台与 API,开源权重标记待发布" },
       ],
     },
   ]);

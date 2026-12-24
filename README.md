@@ -21,19 +21,19 @@ python3 -m http.server 8000   # 然后访问 http://localhost:8000
   - 若节点为某项前沿技术的首发源头，卡片上自动标出 `首发 <术语>` 微徽章；右栏详情卡片展示 **关联技术词条与首次出处** 并可直达词典档案。
 - **竖向大类图谱**：同一大类下所有家族以纵向泳道并排对齐，支持顶部表头与左侧年份刻度粘性固定，点击节点看详情、点击列头直达家族时间线。
 - **前沿对比**：并排对比最多 4 个版本（默认当前大类最新发布的 4 个前沿版本；详情卡片可把任意历史版本加入对比）。
-- **全局搜索与技术出处置顶**：按 `/` 聚焦，输入技术关键词（如 `GRPO`、`MoE`、`Loop Transformer`、`mHC`、`Engram`、`Gated DeltaNet`）时，结果列表顶部优先显示 **技术出处 · 首次提出**（首次提出年份、论文/工作与机构）并支持一键直达 `glossary.html#<id>`；下方同步检索模型家族与版本节点。
+- **全局搜索与技术出处置顶**：按 `/` 聚焦，输入技术关键词（如 `GRPO`、`MoE`、`Hybrid Linear Attention`、`Loop Transformer`、`mHC`、`Engram`、`Gated DeltaNet`）时，结果列表顶部优先显示 **技术出处 · 首次提出**（首次提出年份、论文/工作与机构）并支持一键直达 `glossary.html#<id>`；下方同步检索模型家族与版本节点。
 - **前沿技术词典与出处（`glossary.html`）**：
-  - 独立白底竖向时间线页面，涵盖 **5 大技术领域、49 个技术词条（含 28 个 2025–2026 新兴术语与 21 个经典基石技术）**。
+  - 独立白底竖向时间线页面，涵盖 **5 大技术领域、50 个技术词条（含 29 个 2025–2026 新兴术语与 21 个经典基石技术）**。
   - 支持按 **最新提出在上 / 经典溯源正序 / 按领域分组** 排序，支持筛选 **全部术语 / 仅看 2025–26 新术语** 与实时关键词过滤。
   - 右侧溯源档案完整展示 **首次提出出处**（时间、机构/作者、首发论文/工作）、**核心定义**、**原理解析**、**技术演进脉络** 与 **代表应用模型**，支持双向点击跳转回主时间线对应版本节点。
 
-## 分类体系（5 大类 · 49 个家族 · 367 个版本节点）
+## 分类体系（5 大类 · 51 个家族 · 390 个版本节点）
 
 | 大类 | 家族清单 |
 |---|---|
-| 通用对话与推理大模型 | GPT/o、Claude、Gemini、DeepSeek、GLM、Kimi、Qwen、Llama、Grok、Mistral、MiniMax、Seed/豆包 |
+| 通用对话与推理大模型 | GPT/o、Claude、Gemini、DeepSeek、GLM、Kimi、Qwen、Llama、Grok、Mistral、MiniMax、Seed/豆包、Tencent Hy 混元 |
 | 编程 / Coding | Codex/GPT 编程线、Claude 编程线/Claude Code、DeepSeek-Coder、Qwen-Coder、MiMo、GLM Coding/CodeGeeX、Code Llama、Codestral/Devstral、Google 编程线 |
-| 视频生成 | Sora、Veo、Kling 可灵、Seedance/Seaweed、MAGI(SandAI)、Wan 通义万相、Runway Gen、Vidu、Hailuo 海螺、HunyuanVideo、FLUX 3 Video |
+| 视频生成 | Sora、Veo、Kling 可灵、Seedance/Seaweed、MAGI(SandAI)、Wan 通义万相、Runway Gen、Vidu、Hailuo 海螺、HunyuanVideo、FLUX 3 Video、PixVerse 爱诗科技 |
 | 图像生成 | DALL·E/GPT Image、Seedream、Imagen/Nano Banana、Midjourney、FLUX、Stable Diffusion、Ideogram、Recraft、Qwen-Image、MiniMax H3-Image |
 | 实时语音 / 原生多模态 | GPT-4o Voice/Realtime、Gemini Live、Moshi/Hibiki、Qwen-Audio/Qwen-Omni、GLM-4-Voice、Step-Audio、MiniCPM-o |
 
@@ -75,7 +75,8 @@ js/data/glossary.js   前沿技术词典数据（经典基石与 2025–2026 新
 
 ## 数据说明与核对
 
-- 数据整理截至 **2026-12**，涵盖 **5 大类、49 个模型家族、367 个版本节点**（其中 **126 个**有公开技术披露，**241 个**轻量节点），细化收录 Qwen3.5 / 3.6 / 3.8 / 4 开源中小尺寸、Gemini 3.1 Flash-Lite / 3.6 / 3.7 / 3.8 / 4、Claude 4.7 / 4.8 / Mythos / Fable、GPT-5.3 / 5.4 mini / 5.5 Instant / GPT-6 分档、GLM-5.2 / 5.3 / 5.3-Flash / 5.4、DeepSeek-V4 / V4.1 检查点、Kimi Linear / K2.6 / K2.7-Code 等迭代。
-- 技术词典收录 **5 大领域、49 个技术词条**（含 28 个 2025–2026 前沿术语），关联 **108 处模型节点** 与 **90 条演进脉络节点**，全部交叉引用均通过自动化一致性校验。
-- 全部 **115 篇 arXiv 论文** 已通过 arXiv API 逐一核对论文标题；全部 **189 个官方/开源链接** 均实测返回 HTTP 200。
+- 数据整理截至 **2026-12**（最新发布节点 **2026-12-24**），涵盖 **5 大类、51 个模型家族、390 个版本节点**（其中 **132 个**有公开技术披露，**258 个**轻量节点），新增 2026 年 12 月中下旬发布（GPT-6.3 Astra / GPT-6.2 Cyber / GPT-Ada、Claude Opus 5.6 / Sonnet 5.6、Gemini Helium、DeepSeek-V4.1-Flash-1214、GLM-5.4 开源权重、Kimi K3.2 Flash、Mistral 5 Preview、Tencent Hy4.1 Flash、Kling 4.5 Preview、Seedance 2.6、HappyWan、Vidu S3、PixVerse V7、Nano Banana 3、Midjourney V9、Ideogram 4.6 dev、GPT-Live-1.2、MiniCPM-o 5.5）及历史补录 MiniMax-01。
+- 全部历史节点深链接（含 `origin/main` 既有 `minimax::0–7` 与全部词典 `glossary.html#<id>`）均保持兼容不变。
+- 技术词典收录 **5 大领域、50 个技术词条**（含 29 个 2025–2026 前沿术语），关联 **122 处模型节点** 与 **97 条演进脉络节点**，全部交叉引用均通过自动化一致性校验。
+- 全部 **121 篇 arXiv 论文** 已核对 arXiv API；全部 **214 个官方/开源链接** 均实测可达（Midjourney 官方文档站拦截自动抓取，V9 未挂外链）。
 - 部分闭源或未公开具体发布日的产品版本日期保留为月份精度（`YYYY-MM`）。

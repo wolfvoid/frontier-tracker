@@ -46,12 +46,13 @@
   const famById = {};
   (FT.families || []).forEach((f) => {
     const vs = (f.versions || []).slice().sort((a, b) => parseDate(a.d) - parseDate(b.d));
-    famById[f.id] = { f, idx: Object.fromEntries(vs.map((n, i) => [n.v, i])) };
+    let seq = 0;
+    famById[f.id] = { f, keyByVer: Object.fromEntries(vs.map((n) => [n.v, f.id + "::" + (n.id ? n.id : seq++)])) };
   });
   function nodeLink(fam, ver) {
     const r = famById[fam];
-    if (!r || !(ver in r.idx)) return null;
-    return { href: "index.html#" + new URLSearchParams({ view: "timeline", fam, node: fam + "::" + r.idx[ver] }), fam: r.f };
+    if (!r || !(ver in r.keyByVer)) return null;
+    return { href: "index.html#" + new URLSearchParams({ view: "timeline", fam, node: r.keyByVer[ver] }), fam: r.f };
   }
   const FIRST = "首次提出";
   const newN = all.filter((e) => e.isNew).length;

@@ -44,6 +44,9 @@
           links: [L("版本日志", "https://kling.ai/release-note/release-notes")] },
         { v: "Kling 4.0", d: "2026-10", t: "支持单次 30 秒电影级连贯生成、Omni Reference 多素材一致性与原生音画",
           links: [L("版本日志", "https://kling.ai/release-note/release-notes")] },
+        { v: "Kling 4.5 Preview", d: "2026-12-14", t: "单次直出扩展至 45 秒,支持 16K token 分镜提示与低成本 480p Draft Mode",
+          feat: ["单次最长 45 秒连贯视频与原生多语种口型音频", "最高 16,000 token 复杂叙事分镜提示", "480p 样片试错 Draft Mode 与 CLI / MCP 接入"],
+          links: [L("官方公告", "https://kling.ai/blog/kling-4-5-preview"), L("版本日志", "https://kling.ai/release-note/release-notes")] },
       ],
     },
     {
@@ -70,6 +73,8 @@
         { v: "Seedance 2.5", d: "2026-07-31", t: "扩展至 30 秒长叙事与多镜头参考一致性",
           links: [L("Seedance 官方页", "https://seed.bytedance.com/en/seedance")] },
         { v: "Seedance 2.5 Flash", d: "2026-11-12", t: "Seedance 2.5 高速低延迟档位,适配实时与批量视频创作工作流",
+          links: [L("Seedance 官方页", "https://seed.bytedance.com/en/seedance")] },
+        { v: "Seedance 2.6", d: "2026-12-16", t: "FORCE 大会发布 Flagship(原生 4K)与 Flash 双档,强化 30 秒音画同步、高动态与多参考控制",
           links: [L("Seedance 官方页", "https://seed.bytedance.com/en/seedance")] },
       ],
     },
@@ -103,6 +108,8 @@
         { v: "Wan2.5(预览)", d: "2025-09-24", t: "原生音画同步生成" },
         { v: "Wan 2.6", d: "2025-12-17", t: "多镜头自动切镜叙事、角色一致性与原生音频生成" },
         { v: "Wan 3.0", d: "2026-08-24", t: "单次支持最长 30 秒音画生成与文档/网页等 Omni-Reference 跨模态驱动" },
+        { v: "HappyWan", d: "2026-12-08", t: "阿里推出的统一视频生成与编辑平台,支持文生/图生视频、多参考与视频局部编辑",
+          links: [L("官网", "https://www.happywan.cn/")] },
       ],
     },
     {
@@ -132,6 +139,10 @@
         { v: "Vidu Q2", d: "2025-09", t: "更强的表情与运镜表现" },
         { v: "Vidu Q3", d: "2026-02", t: "16 秒音画一体化生成与多主体参考一致性升级",
           links: [L("官网", "https://www.vidu.com")] },
+        { v: "Vidu S3", d: "2026-12-07", t: "生数科技开源实时 1080p 交互视频家族(Avatar / Editing / Game),消费级显卡可实时运行",
+          feat: ["Vidu S3-Avatar:实时语音驱动交互数字人", "Vidu S3-Editing:实时视频流换装/换背景/局部编辑", "Vidu S3-Game:Agent 写游戏代码 + 视频模型实时渲染,三款均支持左右眼同步空间视角"],
+          arch: "基于大规模混合专家(MoE)骨干构建实时 1080p 流式视频生成与编辑架构。",
+          links: [arx("2612.05429", "论文 arXiv:2612.05429"), L("GitHub", "https://github.com/shengshu-ai/Vidu-S3"), L("Hugging Face", "https://huggingface.co/GensPI/Vidu-S3")] },
       ],
     },
     {
@@ -166,6 +177,18 @@
           links: [L("官方博客", "https://bfl.ai/blog/flux-3")] },
         { v: "FLUX 3 Video", d: "2026-08-04", t: "聚焦高物理一致性的音画同步视频生成主力型号",
           links: [L("官方博客", "https://bfl.ai/blog/flux-3-video")] },
+      ],
+    },
+    {
+      id: "pixverse", name: "PixVerse 爱诗科技", org: "爱诗科技 PixVerse",
+      desc: "主打长时程单次直出、全模态参考与高稀疏度加速推理的商用视频生成模型线。",
+      versions: [
+        { v: "PixVerse V7 (PixVerse-Omni)", d: "2026-12-15", t: "单主干全模态视频模型,支持原生 2K 最长 90 秒、最多 40 分镜与亚秒级时间戳音画同步",
+          hl: "2026-12-15 在 Artificial Analysis 两大文生视频榜单均列第一(技术报告披露);推理算力成本较全精度基线降低约 60%。",
+          feat: ["单次支持最多 30 图 + 5 视频 + 5 音频参考输入", "统一文/图/多模态参考生成与编辑,支持多语种对白与音效"],
+          arch: "Omni-One 全模态主干配合 OmniCore 引擎:针对逾 1M 时空 token 上下文采用 Flow-Adaptive Sparse Attention(最高 99% 视频注意力稀疏度)与双分支 Pix-MoE 路由;推理栈集成原生稀疏算子、NVFP4 专家量化与重叠序列并行。",
+          train: "渐进式多模态训练以提升组合控制、感知保真与偏好对齐。",
+          links: [arx("2612.25958", "技术报告 arXiv:2612.25958"), L("官方博客", "https://pixverse.ai/en/blog/pixverse-unveils-v7")] },
       ],
     },
   ]);
